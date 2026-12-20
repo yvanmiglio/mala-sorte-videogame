@@ -127,6 +127,8 @@ body.play #help,body.play #full{display:none}
 body.play #tools{top:auto;bottom:2.5%;right:2%}
 body.dead,body.dead main{background:#050505}
 body.dead #overlay{background:none;display:block}
+#defeat{display:none;pointer-events:none;image-rendering:auto;top:12.5%;height:60%}
+body.dead #defeat{display:block}
 body.dead #kicker,body.dead #text,body.dead #tools{display:none}
 body.dead #head{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(100%)}
 body.dead .actions{position:absolute;top:69%;left:0;right:0;justify-content:center;gap:1cqw}
@@ -360,7 +362,7 @@ applyLayout();
   <button class="back" id="backTitle">Menu principale</button>
  </div>
 </section>
-<div class="screen" id="overlay" hidden><div id="kicker" class="micro"></div><h1 id="head"></h1><div id="text"></div>
+<div class="screen" id="overlay" hidden><canvas id="defeat" width="1600" height="540" aria-hidden="true"></canvas><div id="kicker" class="micro"></div><h1 id="head"></h1><div id="text"></div>
 <canvas id="map" width="820" height="432" hidden></canvas>
 <div id="legend" hidden></div>
 <div class="actions"><button id="resume" class="primary"></button><button id="retry">Riprova</button><button id="home">Titolo</button></div></div>
@@ -792,7 +794,137 @@ function deathPrint(){
    v[i]=v[i+1]=v[i+2]=clamp((tone*1.17-19)*shade,0,209);
  }
  g.putImageData(image,0,0);
- headline('MUORT ACCIS',320,149,541,92.4)
+ paintDefeat()
+}
+// The lettering is printed once, then the wet trails grow over it.
+let defeatFrame=0;
+function paintDefeat(){
+ const canvas=$('defeat'),view=canvas.getContext('2d');
+ const plate=document.createElement('canvas');
+ plate.width=canvas.width;plate.height=canvas.height;
+ const pen=plate.getContext('2d'),text='MUORT ACCIS',width=headUnits(text);
+ const face=new Path2D();
+ let left=0;
+ for(const char of text){
+  const [advance,...rings]=headlineGlyphs[char];
+  if(rings.length)face.addPath(new Path2D('M'+rings.join('Z M')+'Z'),new DOMMatrix().translate(left,0));
+  left+=advance+5
+ }
+ function position(c){
+  c.scale(canvas.width/640,canvas.width/640);
+  c.translate(320,99);c.rotate(-.05);
+  c.transform(541/width,0,-.093,.924,0,0);c.translate(-width/2,-50)
+ }
+ position(pen);
+ // Use a separate seed so decoration never affects the next attempt.
+ let seed=5943;
+ const roll=()=> (seed=seed*16807%2147483647)/2147483647;
+ function mark(x,y,r,color,stretch=1,angle=0){
+  pen.fillStyle=color;pen.beginPath();pen.ellipse(x,y,r,r*stretch,angle,0,tau);pen.fill()
+ }
+ function scatter(x,y,size,n){
+  for(let i=0;i<n;i++){
+   const a=roll()*tau,d=size*roll()**1.7,r=.32+roll()**5*size*.076;
+   mark(x+cos(a)*d,y+sin(a)*d*.68,r,roll()<.45?'#830414':'#c40719',.45+roll()*.62,a)
+  }
+ }
+ for(const [x,y,r] of [[11,53,62],[143,94,46],[253,9,47],[411,92,55],[551,47,45],[683,22,58]]){
+  scatter(x,y,r,134)
+ }
+ pen.lineJoin='round';pen.strokeStyle='#090403';
+ pen.save();pen.translate(4,7);pen.lineWidth=10;pen.stroke(face);pen.fillStyle='#090403';pen.fill(face);pen.restore();
+ pen.lineWidth=7;pen.stroke(face);
+ pen.save();pen.clip(face,'evenodd');
+ function wash(y1,y2,...colors){
+  const gradient=pen.createLinearGradient(0,y1,0,y2);
+  colors.forEach((c,i)=>gradient.addColorStop(i/(colors.length-1),c));
+  return gradient
+ }
+ pen.fillStyle=wash(0,100,'#ffe227','#ffdb00','#faba04');
+ pen.fillRect(0,0,width,100);
+ // Stained edges and fine screen-print grain.
+ for(let i=0;i<5200;i++){
+  const x=roll()*width,y=roll()*100;
+  pen.fillStyle=roll()<.55?'#3e120c55':'#fff4ae96';
+  pen.fillRect(x,y,.4+roll()**4*2.5,.4+roll())
+ }
+ for(const [x,y,r] of [[6,13,39],[71,74,60],[139,58,27],[171,94,42],[248,15,51],[330,84,54],[432,7,27],[510,32,63],[593,95,51],[632,75,38],[699,16,56]]){
+  scatter(x,y,r,174);
+  for(let j=0;j<57;j++){
+   const a=roll()*tau,d=r*roll()**1.5*.46;
+   mark(x+cos(a)*d,y+sin(a)*d*.92,r*(.02+.12*roll())*(1-d/r),roll()<.5?'#860110':'#b60416',.3+roll()*.45,a)
+  }
+  mark(x,y,r*.2,'#980412',.86)
+ }
+ pen.beginPath();pen.moveTo(0,105);
+ for(let x=0;x<=width;x+=2){
+  const edge=84+sin(x*.039)*9+cos(x*.14)*5+sin(x*.31)*2+roll()*5;
+  pen.lineTo(x,edge);
+  if(roll()<.13)pen.lineTo(x+1,edge-5-roll()*13)
+ }
+ pen.lineTo(width,105);pen.closePath();
+ pen.fillStyle=wash(56,100,'#870314','#de0a1c','#ad0012');pen.fill();
+ for(let i=0;i<520;i++){
+  const x=roll()*width,y=63+roll()*37;
+  mark(x,y,roll()*1.55,roll()<.4?'#7b010aec':'#d60314',1+roll()*1.7)
+ }
+ for(let i=0;i<175;i++){
+  const x=roll()*width,y=roll()*100;
+  for(let j=0;j<14;j++)mark(x+roll()*8,y+roll()*4,.24+roll()*.95,'#27070291',.52,-.65)
+ }
+ pen.restore();
+ // Irregular torn rims, radiating cracks and a recessed black centre.
+ function puncture(x,y,r){
+  pen.save();pen.translate(x,y);pen.scale(r,r*.85);
+  const rim=new Path2D();
+  for(let i=0;i<32;i++){
+   const a=i*tau/32,d=1+roll()*.22+(i%2?0:roll()*.56);
+   rim.lineTo(cos(a)*d,sin(a)*d)
+  }
+  rim.closePath();
+  pen.fillStyle='#3b120e';pen.fill(rim);
+  for(let i=0;i<9;i++){
+   const a=i*tau/9+roll()*.42;
+   pen.save();pen.rotate(a);
+   pen.beginPath();pen.moveTo(.74,-.18);pen.lineTo(1.46,0);pen.lineTo(1.61,-.11);
+   pen.lineTo(1.7+roll()*1.15,.06);pen.lineTo(1.62,-.03);pen.lineTo(1.45,.09);pen.lineTo(.68,.21);
+   pen.fillStyle='#210803';pen.fill();pen.restore()
+  }
+  pen.scale(.84,.84);pen.fillStyle=wash(-1,1,'#472322','#ad7660','#fff2ca');pen.fill(rim);
+  mark(0,.01,1.13,"#fff4c2");mark(0,-.04,1.04,'#5a241c');mark(.02,-.08,.88,'#0b0303');
+  mark(-.08,-.14,.68,'#000');pen.restore()
+ }
+ for(const hole of [
+  [17,31,9],[31,14,4.3],[72,59,6.8],[101,43,5.4],[142,26,8.4],
+  [192,12,5.9],[211,59,9],[219,40,4],[246,74,5.7],[270,15,7.8],
+  [320,13,4.6],[336,48,8.3],[412,54,9],[425,70,4.8],[446,29,6],
+  [485,62,7.4],[555,24,9],[580,13,4.4],[622,45,6.2],[681,53,8],[692,23,5.8]
+ ])puncture(...hole);
+ const drips=[[9,29,3.8],[17,11,2],[70,16,2.4],[107,45,3.5],[121,17,2],[175,10,2],[201,31,3],[245,14,2],[285,28,4],[331,26,2],[339,39,3.5],[407,15,2.4],[447,39,4],[487,48,3.1],[495,18,2],[520,12,2],[560,33,3.2],[587,22,2],[622,41,3.6],[658,16,2.7],[688,31,3.3]];
+ const start=performance.now(),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function flow(now){
+  if(mode!=='dead')return;
+  const time=still?3:(now-start)/1000;
+  view.clearRect(0,0,canvas.width,canvas.height);view.drawImage(plate,0,0);
+  view.save();position(view);
+  for(const [x,length,r] of drips){
+   const t=clamp((time-(x%5)*.11)/(1+length*.026),0,1);
+   const h=length*(.31+.69*t*(2-t));
+   view.save();view.translate(x,99);view.transform(1,0,.062,1,0,0);
+   view.beginPath();view.moveTo(-2*r,-2);
+   view.bezierCurveTo(-.38*r,2,-.55*r,h*.52,-.89*r,h-1);
+   view.bezierCurveTo(-1.5*r,h+1.6*r,1.5*r,h+1.6*r,.88*r,h-1);
+   view.bezierCurveTo(.43*r,h*.56,.53*r,2,2*r,-2);
+   const wet=view.createLinearGradient(-r,0,r,0);
+   wet.addColorStop(0,'#73000a');wet.addColorStop(.4,'#f00b1e');wet.addColorStop(1,'#6d0008');
+   view.fillStyle=wet;view.fill();
+   view.fillStyle='#ffa291';view.beginPath();view.ellipse(-r*.37,h,r*.18,r*.4,0,0,tau);view.fill();
+   view.restore()
+  }
+  view.restore();
+  if(time<2.8)defeatFrame=requestAnimationFrame(flow)
+ }
+ cancelAnimationFrame(defeatFrame);flow(start)
 }
  const headlineGlyphs={
  M:[84,'0 100 0 0 33 0 42 39 52 0 84 0 84 100 60 100 60 45 49 90 35 90 24 45 24 100'],
