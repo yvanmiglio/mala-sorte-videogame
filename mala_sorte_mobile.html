@@ -316,6 +316,48 @@ body.touch.locked #main{height:100vh;height:100dvh}
 #duelGoal strong{font-weight:400;color:#ffda00}
 #continueDuel{position:absolute;top:66%;font-size:clamp(16px,2.95cqw,42px);min-height:44px}
 #continueDuel:focus-visible{outline:2px solid white;outline-offset:4px}
+#overlay.tutorial{
+ gap:1.55cqw;
+ background:linear-gradient(90deg,#100b07d9,#100b07f7 38% 62%,#100b07d9);
+ padding:0 0 var(--b,0)
+}
+.tutorial #kicker,.tutorial #text{display:none}
+.tutorial #head{font-size:6.4cqw;margin:0}
+#tutorial{
+ display:grid;
+ grid-template-columns:12cqw auto;
+ align-items:center;
+ justify-items:center;
+ gap:.6cqw 2.4cqw;
+ font-size:2.85cqw;
+ line-height:1.12;
+ letter-spacing:.035em
+}
+body:not(.touch) #tutorial{row-gap:1.38cqw}
+#tutorial span{justify-self:start}
+#tutorial canvas{position:static;width:6.65cqw;height:6.65cqw;image-rendering:auto;cursor:default}
+#tutorial .marker{width:3.85cqw;height:3.85cqw}
+#tutorial .divider{grid-column:1/-1;width:100%;height:1px;background:#d29e5d66;margin:.55cqw 0}
+#tutorial kbd{
+ display:grid;
+ place-items:center;
+ padding:0 .9cqw;
+ min-width:3.65cqw;
+ height:3.65cqw;
+ border:1px solid #d5ab66;
+ border-radius:.4cqw;
+ box-shadow:0 .27cqw #81512b;
+ background:#281b11;
+ color:#ffe7b0;
+ font:400 2.35cqw/1 loc,sans-serif;
+ letter-spacing:.05em
+}
+#tutorial .arrows{display:grid;grid-template-columns:repeat(3,1fr);gap:.45cqw}
+#tutorial .arrows kbd{padding:0;min-width:3cqw;height:2.7cqw;font:bold 2.15cqw/1 Arial,sans-serif}
+#tutorial .arrows kbd:first-child{grid-column:2}
+#tutorial .arrows kbd:nth-child(2){grid-column:1}
+body.touch #tutorial .desktopKey,body:not(.touch) #tutorial .touchKey{display:none}
+.tutorial .actions #resume{font-size:3cqw;min-height:5.25cqw}
 </style></head><body>
 <script>
 "use strict";
@@ -365,6 +407,24 @@ applyLayout();
 <div class="screen" id="overlay" hidden><canvas id="defeat" width="1600" height="540" aria-hidden="true"></canvas><div id="kicker" class="micro"></div><h1 id="head"></h1><div id="text"></div>
 <canvas id="map" width="820" height="432" hidden></canvas>
 <div id="legend" hidden></div>
+<div id="tutorial" hidden>
+ <div class="desktopKey arrows" aria-label="Frecce direzionali">
+  <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>
+ </div>
+ <canvas class="touchKey" id="guideStick" width="300" height="300" aria-label="Joystick"></canvas>
+ <span>Per muoversi</span>
+ <kbd class="desktopKey">Spazio</kbd>
+ <canvas class="touchKey" id="guideHit" width="280" height="280" aria-label="Colpisci"></canvas>
+ <span>Per fare fuoco o buttare le mani</span>
+ <kbd class="desktopKey">E</kbd>
+ <canvas class="touchKey" id="guideSwap" width="240" height="240" aria-label="Cambia"></canvas>
+ <span>Per raccogliere armi o scambiarle</span>
+ <div class="divider"></div>
+ <canvas class="marker" id="guideEnemy" width="96" height="96" aria-label="Freccia rossa"></canvas>
+ <span>Indica la presenza di un nemico</span>
+ <canvas class="marker" id="guideExit" width="96" height="96" aria-label="Freccia blu"></canvas>
+ <span>Indica la direzione da seguire</span>
+</div>
 <div class="actions"><button id="resume" class="primary"></button><button id="retry">Riprova</button><button id="home">Titolo</button></div></div>
 <section id="duelBrief" hidden aria-labelledby="duelGoal">
  <h2 id="duelGoal">Prendi la <strong>MOLLETTA</strong> prima di Tonino</h2>
@@ -712,10 +772,22 @@ function clear(p,q,r=0){
 const walkScale=.95;
 function move(o,x,y){x*=walkScale;y*=walkScale;if(!block(o.x+x,o.y))o.x+=x;if(!block(o.x,o.y+y))o.y+=y;o.step+=hypot(x,y)*.19}
 function body(x,y,k){return {x,y,a:0,step:0,w:gun(k),cool:0,swing:0,alive:true}}
-function setup(){
+function setup(withTutorial=false){
  bonusTime=0;
  duel=null;
- L=levels[n];build();p=body(...L.start,0);enemies=L.enemies.map(([x,y,k,u,v],i)=>({...body(x,y,k),home:{x,y},end:{x:x+u,y:y+v},path:0,a:i%2?0:Math.PI,alert:0,aim:0,stun:0,i}));items=L.items.map(([x,y,k,a])=>({x,y,w:gun(k,a)}));decals=[];spatters=[];shots=[];fx=[];score=combo=chain=elapsed=tiptime=shake=freeze=0;found=false;count=enemies.length;ready=true;cam={x:clamp(p.x,202,758),y:clamp(p.y,155,421)};mode='play';attempt++;ui();guide(phoneMode?"Tocca CAMBIA accanto a un’arma":"Raccogli l’arma accanto a te",3);resetKeys()
+ L=levels[n];build();p=body(...L.start,0);enemies=L.enemies.map(([x,y,k,u,v],i)=>({...body(x,y,k),home:{x,y},end:{x:x+u,y:y+v},path:0,a:i%2?0:Math.PI,alert:0,aim:0,stun:0,i}));items=L.items.map(([x,y,k,a])=>({x,y,w:gun(k,a)}));decals=[];spatters=[];shots=[];fx=[];score=combo=chain=elapsed=tiptime=shake=freeze=0;found=false;count=enemies.length;ready=true;cam={x:clamp(p.x,202,758),y:clamp(p.y,155,421)};
+ attempt++;
+ guide(phoneMode?"Tocca CAMBIA accanto a un’arma":"Raccogli l’arma accanto a te",3);
+ if(withTutorial){
+  mode='tutorial';
+  showScreen('Come si gioca','','','Inizia');
+  draw();
+  paintTutorial();
+  $('resume').focus({preventScroll:true});
+  return
+ }
+ mode='play';
+ ui()
 }
 function guide(s,d=1.5){tip=s;tiptime=d}
 function popup(o,s,c=gold){fx.push({x:o.x,y:o.y-15,txt:s,c,t:.75})}
@@ -1229,6 +1301,19 @@ function stamp(s,x,y,size,color,skew=0){
  let data=glyphs[s[i]]||glyphs[' '];for(let j=0;j<5;j++)for(let l=0;l<4;l++)if((parseInt(data[j],16)&8>>l)!==0)R(x-w/2+(i*5+l)*size+vx+(4-j)*skew,y+j*size+vy,size,size,c)
  }}
 }
+const exitBlue='#49acff';
+function drawMarker(context,color){
+ context.beginPath();
+ context.moveTo(-6,-7);
+ context.lineTo(4,0);
+ context.lineTo(-6,7);
+ context.strokeStyle=ink;
+ context.lineWidth=7;
+ context.stroke();
+ context.strokeStyle=color;
+ context.lineWidth=4;
+ context.stroke()
+}
 function hud(){
  let mobile=document.body.classList.contains('touch'),w=p.w,scoreText=String(total+score).padStart(4,'0')+'PTS',sw=scoreText.length*15+23;
  local(mobile?517:locked?575:640,9,-.026,()=>{R(-sw,0,sw+8,31,'#160f09');stamp(scoreText,-sw/2,8,3,'#ffca91',.42)});
@@ -1258,14 +1343,15 @@ function hud(){
  let targets=count?enemies.filter(e=>e.alive&&(count<=2||e.aim>0)):[{x:L.exit[0],y:L.exit[1]}];
  for(let target of targets){
  let dx=(target.x-cam.x)*zoom,dy=(target.y-cam.y)*zoom,k=max(abs(dx)/286,abs(dy)/121);
- if(k>1)local(320+dx/k,180+dy/k,atan2(dy,dx),()=>{for(let i of [-1,1]){line(-6,i*7,4,0,ink,7);line(-6,i*7,4,0,count?red:cyan,4)}})
+ if(k>1)local(320+dx/k,180+dy/k,atan2(dy,dx),()=>drawMarker(g,count?red:exitBlue))
  }
  if(manual){let {x,y}=mouse;for(let i of [-1,1]){R(x+3*i-(i<0?6:0),y-1,6,2,cream);R(x-1,y+3*i-(i<0?6:0),2,6,cream)}}
 }
 function draw(){
  if(duel){drawDuel();return}
  g=ctx;g.imageSmoothingEnabled=false;g.save();g.translate(320-round(cam.x*zoom)+round((random()-.5)*shake),180-round(cam.y*zoom)+round((random()-.5)*shake));g.scale(zoom,zoom);drawMap();g.restore();
- for(let i=0;i<360;i+=3)R(0,i,640,1,'#0c052020');hud()
+ for(let i=0;i<360;i+=3)R(0,i,640,1,'#0c052020');
+ if(mode!=='tutorial')hud()
 }
 function fallen(o){
  let flip=o.i%2?1:-1;local(o.x,o.y,o.a+flip*.23,()=>{
@@ -1581,7 +1667,7 @@ function endFilm(){
  n=scene===0?0:scene-5;attempt=0;
  // The music cursor belongs to the entire chapter. Only seek when muted.
  if(!sound)song.currentTime=n===0?3+(player.duration||19):3;
- setup();
+ setup(scene===0);
  audioStart()
 }
 function toggleFilm(){if(playing){if(playing.paused)playFilm();else pauseFilm()}}
@@ -1675,7 +1761,30 @@ function mixFrame(){
 function sfx(f,t,noise=false){if(!sound||!ac)return;let a=ac.currentTime,amp=ac.createGain(),o=ac.createOscillator();o.type='triangle';o.frequency.setValueAtTime(f*1.9,a);o.frequency.exponentialRampToValueAtTime(f*.48,a+t);amp.gain.setValueAtTime(.32,a);amp.gain.exponentialRampToValueAtTime(.001,a+t);o.connect(amp);amp.connect(ac.destination);o.start();o.stop(a+t);if(noise){let b=ac.createBuffer(1,ac.sampleRate*.13,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=random()*1.7-.85;let z=ac.createBufferSource();z.buffer=b;z.connect(amp);z.start()}}
 
 function resetKeys(){keys={};held=false;manual=false;resetPad()}
+function paintTutorial(){
+ if(phoneMode){
+  paintKeys();
+  const stickIcon=$('guideStick').getContext('2d');
+  stickIcon.clearRect(0,0,300,300);
+  stickIcon.drawImage($('ring'),0,0);
+  stickIcon.drawImage($('thumb'),76.5,76.5,147,147);
+  for(const [icon,source] of [['guideHit','punchArt'],['guideSwap','swapArt']]){
+   const canvas=$(icon),context=canvas.getContext('2d');
+   context.clearRect(0,0,canvas.width,canvas.height);
+   context.drawImage($(source),0,0)
+  }
+ }
+ for(const [icon,color] of [['guideEnemy',red],['guideExit',exitBlue]]){
+  const context=$(icon).getContext('2d');
+  context.setTransform(4,0,0,4,52,48);
+  context.clearRect(-13,-12,24,24);
+  drawMarker(context,color)
+ }
+}
 function ui(){
+ const tutorial=mode==='tutorial';
+ $('tutorial').hidden=!tutorial;
+ $('overlay').classList.toggle('tutorial',tutorial);
  if(mode!=='title')themePending=false;
  $('choose').hidden=mode!=='title';
  syncPortraitMenu();
@@ -1684,8 +1793,8 @@ function ui(){
  document.body.classList.toggle('duel',!!duel);
  $('duelBrief').hidden=mode!=='brief';
  C.classList.toggle('frozen',mode==='brief');
- document.body.classList.toggle('play',mode==='play');document.body.classList.toggle('dead',mode==='dead');$('tools').hidden=mode==='brief'||mode==='film'||mode==='chapters';$('title').hidden=mode!=='title'&&mode!=='chapters';$('launch').hidden=$('playlist').hidden=mode==='chapters';$('overlay').hidden=mode==='brief'||mode==='chapters'||mode==='title'||mode==='play'||mode==='film';$('pause').hidden=mode!=='play';$('help').hidden=!!duel||!['play','title','pause'].includes(mode);
- $('map').hidden=mode!=='pause';$('legend').hidden=mode!=='help';$('home').hidden=mode==='help';$('retry').hidden=mode!=='pause';$('head').hidden=mode==='pause';resetKeys();if(phoneMode&&mode==='play'){fitPad();syncKeys(!duel&&!!nearby())}
+ document.body.classList.toggle('play',mode==='play');document.body.classList.toggle('dead',mode==='dead');$('tools').hidden=tutorial||mode==='brief'||mode==='film'||mode==='chapters';$('title').hidden=mode!=='title'&&mode!=='chapters';$('launch').hidden=$('playlist').hidden=mode==='chapters';$('overlay').hidden=mode==='brief'||mode==='chapters'||mode==='title'||mode==='play'||mode==='film';$('pause').hidden=mode!=='play';$('help').hidden=!!duel||!['play','title','pause'].includes(mode);
+ $('map').hidden=mode!=='pause';$('legend').hidden=mode!=='help';$('home').hidden=tutorial||mode==='help';$('retry').hidden=mode!=='pause';$('head').hidden=mode==='pause';resetKeys();if(phoneMode&&mode==='play'){fitPad();syncKeys(!duel&&!!nearby())}
 }
 function showScreen(title,kicker,text,button){ui();$('head').textContent=title;$('kicker').textContent=kicker;$('text').textContent=text;$('resume').textContent=button}
 function pause(){
@@ -1707,7 +1816,12 @@ function continueDuel(){
 $('continueDuel').onclick=continueDuel;
 function go(){
  if(inPortrait)return;if(mode==='film'){endFilm();return}if(mode==='title'||mode==='end'){duel=null;n=0;total=0;attempt=0;gifts=[];preview=false;replaying=false;directDuel=false;openFilm(5);return}if(mode==='help'){mode=fromHelp;if(mode==='pause'){mode='play';pause()}else ui();return}
- audioStart();if(mode==='pause'){mode='play';ui();return}
+ audioStart();
+ if(mode==='pause'||mode==='tutorial'){
+  mode='play';
+  ui();
+  return
+ }
  if(mode==='dead')retryRoom()
 }
 $('resume').onclick=$('start').onclick=go;$('help').onclick=help;$('pause').onclick=pause;$('volume').onclick=volume;$('music').onclick=()=>{if(!sound)volume();else if(song.paused)audioStart();else song.pause()};
@@ -1804,7 +1918,7 @@ rootGame.addEventListener('click',e=>{
  if(!phoneMode||locked||inPortrait)return;
  const id=e.target.closest?.('button')?.id;
  if(['start','story','duel','continueDuel','pick0','pick1','pick2','retry','hold'].includes(id)||
- (id==='resume'&&['pause','dead'].includes(mode))||(mode==='film'&&playing?.paused&&(id==='moveOn'||e.target===playing)))enterLock()
+ (id==='resume'&&['pause','dead','tutorial'].includes(mode))||(mode==='film'&&playing?.paused&&(id==='moveOn'||e.target===playing)))enterLock()
 },true);
 // Cancel browser gestures, keeping Pointer Events independent for each thumb.
 // Cancelling touchend on the pad also suppresses emulated clicks from rapid taps.
